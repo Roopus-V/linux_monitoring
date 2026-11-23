@@ -2,6 +2,8 @@
 #include<dirent.h>
 #include<ctype.h>
 #include<string.h>
+#include<sys/types.h>
+#include<signal.h>
 #include "monitor.h"
 int is_pid(const char *str){//const so no changes can made in the str	//passing *memory address where the string starts(lives)
 	if(str == NULL || *str == '\0') return 0;
@@ -100,5 +102,61 @@ void process_info(char label[], char path[]){
 		}
 		closedir(dir);
 	}
+}
+
+void search_pid_name(const char *process_name, char *path){
+
+	/*char process_name[256] = "sleep";
+        char path[256] = "/proc";
+        search_pid_name(process_name, path);
+       	*/
+        
+//process begins
+        DIR *dir = opendir(path);
+        struct dirent *entry;
+        if (dir != NULL){
+                int found = 0;
+                while((entry = readdir(dir)) != NULL){
+                        if(is_pid(entry->d_name)){
+                                char line[256];
+                                snprintf(line, sizeof(line), "/proc/%s/comm", entry->d_name);
+
+                                FILE *fp = fopen(line, "r");
+                                if(fp != NULL){
+                                        if(fgets(line, sizeof(line), fp) != NULL){
+                                                line[strcspn(line, "\n")] = '\0';
+                                                if(strcmp(process_name, line) == 0){
+                                                        printf("Found Pid: %s\n", entry->d_name);
+                                                        found = found + 1;
+                                                        if(found == 2){
+                                                                break;
+                                                        }
+                                                }
+                                        }
+                                        fclose(fp);
+                                }
+                        }
+                }
+        }
+        closedir(dir);
+	
+	int confirm = 0;
+       	printf("Kill %s process? [1 - kill, 2 - skip]\n", entry->d_name);
+        scanf("%d", &confirm);
+        if(confirm == 1){
+                printf("Killing pid %s....\n", entry->d_name);
+                int sig = SIGTERM;
+		pid_t pid = (pid_t)atoi(entry->d_name);
+                if( pid > 0 && kill(pid, sig) == 0){
+                        printf("Signal %d sent tp pid %s\n", sig, entry->d_name);
+                }else{
+                        perror("Kill failed");
+                        printf("\n");
+                }
+        }
+        else{
+                printf("Skipped!\n");
+        }
+
 }
 

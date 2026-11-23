@@ -18,6 +18,7 @@ int main(){
 	cpu_time_info("CPU Usage", "/proc/stat");
 	disk_info("Disk info","/");
 	process_info("PID","/proc");
+	search_pid_name("sleep", "/proc");
 	printf("\n=============================================================================================================================\n");
 	return 0;
 }
