@@ -3,6 +3,7 @@
 #include<ctype.h>
 #include<string.h>
 #include<sys/types.h>
+#include<stdlib.h>
 #include<signal.h>
 #include "monitor.h"
 int is_pid(const char *str){//const so no changes can made in the str	//passing *memory address where the string starts(lives)
@@ -112,10 +113,12 @@ void search_pid_name(const char *process_name, char *path){
        	*/
         
 //process begins
-        DIR *dir = opendir(path);
+	char target_pid[32] = ""; //safe rollback, never null       
+       
+	DIR *dir = opendir(path);
         struct dirent *entry;
+        int found = 0;
         if (dir != NULL){
-                int found = 0;
                 while((entry = readdir(dir)) != NULL){
                         if(is_pid(entry->d_name)){
                                 char line[256];
@@ -126,29 +129,35 @@ void search_pid_name(const char *process_name, char *path){
                                         if(fgets(line, sizeof(line), fp) != NULL){
                                                 line[strcspn(line, "\n")] = '\0';
                                                 if(strcmp(process_name, line) == 0){
-                                                        printf("Found Pid: %s\n", entry->d_name);
                                                         found = found + 1;
                                                         if(found == 2){
+                                                        	printf("Found Pid: %s\n", entry->d_name);
+								snprintf(target_pid, sizeof(target_pid), "%s", entry->d_name);//saving iinto target_pid from entry->d_name
+                                        			fclose(fp);
                                                                 break;
                                                         }
                                                 }
                                         }
-                                        fclose(fp);
                                 }
                         }
                 }
         }
         closedir(dir);
 	
+	if(found < 2){				//if sleep is not created before running it
+		printf("Target process '%s' not found\n", process_name);
+		return;
+	}
+	
 	int confirm = 0;
-       	printf("Kill %s process? [1 - kill, 2 - skip]\n", entry->d_name);
+       	printf("Kill %s process? [1 - kill, 2 - skip]\n", target_pid);
         scanf("%d", &confirm);
         if(confirm == 1){
-                printf("Killing pid %s....\n", entry->d_name);
+                printf("Killing pid %s....\n", target_pid);
                 int sig = SIGTERM;
-		pid_t pid = (pid_t)atoi(entry->d_name);
+		pid_t pid = (pid_t)atoi(target_pid);
                 if( pid > 0 && kill(pid, sig) == 0){
-                        printf("Signal %d sent tp pid %s\n", sig, entry->d_name);
+                        printf("Signal %d sent tp pid %s\n", sig, target_pid);
                 }else{
                         perror("Kill failed");
                         printf("\n");
